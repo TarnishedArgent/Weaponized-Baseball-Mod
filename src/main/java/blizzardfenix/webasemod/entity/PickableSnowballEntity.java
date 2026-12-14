@@ -2,13 +2,11 @@ package blizzardfenix.webasemod.entity;
 
 import blizzardfenix.webasemod.init.ModEntityTypes;
 import blizzardfenix.webasemod.items.ItemHelperFunctions;
-import net.minecraft.network.protocol.Packet;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.Snowball;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.network.NetworkHooks;
 
 public class PickableSnowballEntity extends Snowball {
 	public boolean returnToInventory = false;
@@ -49,8 +47,4 @@ public class PickableSnowballEntity extends Snowball {
 	}
 
 //	/** Necessary for rendering */
-	@Override
-	public Packet<?> getAddEntityPacket() {
-		return NetworkHooks.getEntitySpawningPacket(this);
-	}
 }

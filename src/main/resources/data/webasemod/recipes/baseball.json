@@ -8,14 +8,14 @@
             "item": "webasemod:baseball_core"
         },
         {
-            "tag": "forge:leather"
+            "tag": "c:leathers"
         },
         {
-            "tag": "forge:string"
+            "tag": "c:strings"
         }
     ],
     "result": {
-        "item": "webasemod:basic_baseball",
+        "id": "webasemod:basic_baseball",
         "count": 2
     }
 }

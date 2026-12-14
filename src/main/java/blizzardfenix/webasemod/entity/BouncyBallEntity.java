@@ -19,10 +19,9 @@ import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.IEntityAdditionalSpawnData;
 
 /** Adds bouncing logic (direction & speed) and handles being hit */
-public class BouncyBallEntity extends ThrowableBallEntity implements IEntityAdditionalSpawnData , ItemSupplier {
+public class BouncyBallEntity extends ThrowableBallEntity implements ItemSupplier {
 	/** Chance of bouncing towards a living entity */
 	public final float ricochetChance = 0.0F;//Turned off for now as shooting towards a target needs more tweaking than expected
 	public final double richochetRange = 50D;
@@ -124,9 +123,9 @@ public class BouncyBallEntity extends ThrowableBallEntity implements IEntityAddi
 		Vec3 velocity = this.getDeltaMovement();
 		Vec3 targetvelocity = target.getDeltaMovement();
 		
-		if (target.isOnGround())
+		if (target.onGround())
 			targetvelocity = targetvelocity.multiply(1, 0, 1);
-		if (this.isOnGround())
+		if (this.onGround())
 			velocity = velocity.multiply(1, 0, 1);
 
 		Vec3 posvec = this.getCenterPositionVec();
@@ -245,14 +244,14 @@ public class BouncyBallEntity extends ThrowableBallEntity implements IEntityAddi
 		othernewimpulse = mass2 < 100F ? impulse.scale(-mass1) : Vec3.ZERO;
 		
 		boolean ignore_y = !isBouncyBall && this.mass <= 1.0F && posvec.y < otherposvec.y;
-		if (this.isOnGround()) {
-			if (!target.isOnGround() && !ignore_y)
+		if (this.onGround()) {
+			if (!target.onGround() && !ignore_y)
 				othernewimpulse = othernewimpulse.subtract(0, newimpulse.y, 0);
 			newimpulse = newimpulse.multiply(1, 0, 1);
 		}
-		if (target.isOnGround()) { // If the target is on the ground you maintain your momentum in y axis
+		if (target.onGround()) { // If the target is on the ground you maintain your momentum in y axis
 			othernewimpulse = othernewimpulse.multiply(1, 0, 1);
-			if (!this.isOnGround())
+			if (!this.onGround())
 				newimpulse = newimpulse.subtract(0, othernewimpulse.y, 0);
 			else if (!isBouncyBall && !(target instanceof Player) && velocity.lengthSqr() <= this.idleSpeedSqr && this.mass > 1.0F && target.position().y < posvec.y && relativemot.multiply(1,0,1).dot(normal) < 0) {
 				// If idle speed, heavy, the target's feet are below the ball's center and target is moving (horizontally) towards the ball, then make them jump over.
@@ -293,7 +292,6 @@ public class BouncyBallEntity extends ThrowableBallEntity implements IEntityAddi
 			btarget.bounceBall(btarget.getDeltaMovement().add(othernewimpulse), 0);
 		} else if (successAttack && target instanceof LivingEntity){
 			LivingEntity ltarget = (LivingEntity) target;
-			ltarget.hurtDir = (float)(Mth.atan2(-othernewimpulse.z, -othernewimpulse.x) * (double)(180F / (float)Math.PI) - (double)this.getYRot());
 			ltarget.knockback((float) othernewimpulse.length()*1F, -othernewimpulse.x, -othernewimpulse.z);
 		} else {
 			target.setDeltaMovement(target.getDeltaMovement().add(othernewimpulse.x, othernewimpulse.y, othernewimpulse.z));

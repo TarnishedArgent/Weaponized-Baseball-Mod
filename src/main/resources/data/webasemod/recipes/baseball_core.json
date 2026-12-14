@@ -10,7 +10,7 @@
             "tag": "minecraft:wool"
         },
         "S": {
-            "tag": "forge:slimeballs"
+            "tag": "c:slimeballs"
         },
         "O": {
         	"item": "webasemod:cork"
@@ -18,7 +18,7 @@
     },
     "result":
     {
-        "item": "webasemod:baseball_core",
+        "id": "webasemod:baseball_core",
         "count": 8
     }
 }

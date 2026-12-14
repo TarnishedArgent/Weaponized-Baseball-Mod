@@ -7,7 +7,7 @@
     ],
     "key": {
         "#": {
-            "tag": "forge:ingots/iron"
+            "tag": "c:ingots/iron"
         },
         "s": {
             "item": "minecraft:stick"
@@ -15,7 +15,7 @@
     },
     "result":
     {
-        "item": "webasemod:iron_bat",
+        "id": "webasemod:iron_bat",
         "count": 1
     }
 }

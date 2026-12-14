@@ -16,10 +16,9 @@ import blizzardfenix.webasemod.init.ModEntityTypes;
 import blizzardfenix.webasemod.init.ModItems;
 import blizzardfenix.webasemod.init.ModKeyBindings;
 import blizzardfenix.webasemod.server.WebaseMessage;
-import blizzardfenix.webasemod.server.WebasePacketHandler;
-import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.Timer;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
@@ -36,26 +35,31 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.tags.ITagManager;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public class ItemHelperFunctions {
 	protected static final Random random = new Random();
-	public static ITagManager<Item> ITEMTAGS = ForgeRegistries.ITEMS.tags();
-	public static TagKey<Item> THROWABLEITEMTAG = ITEMTAGS.createTagKey(new ResourceLocation("webasemod","throwable_items"));
-	public static TagKey<Item> VANILLATHROWABLETAG = ITEMTAGS.createTagKey(new ResourceLocation("webasemod","vanilla_throwables"));
-	public static TagKey<Item> NUGGETTAG = ITEMTAGS.createTagKey(new ResourceLocation("forge","nuggets"));
+	public static final TagKey<Item> THROWABLEITEMTAG = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("webasemod", "throwable_items"));
+	public static final TagKey<Item> VANILLATHROWABLETAG = TagKey.create(Registries.ITEM, ResourceLocation.fromNamespaceAndPath("webasemod", "vanilla_throwables"));
+	public static final TagKey<Item> NUGGETTAG = Tags.Items.NUGGETS;
 	
 	public static float hitTime = 20;
 	public static int ticksBeforeThrowing = 0;
-	public static Timer timer;
+	private static long lastCooldownCheckNanos = System.nanoTime();
+	private static double cooldownTickRemainder;
 	
 	/**
 	 * Checks if enough ticks have passed to throw again
 	 * @return
 	 */
 	public static boolean checkThrowDelay() {
-        int ticks = ItemHelperFunctions.timer.advanceTime(Util.getMillis());
+		long now = System.nanoTime();
+		cooldownTickRemainder += (now - lastCooldownCheckNanos) * 20.0D / 1_000_000_000.0D;
+		lastCooldownCheckNanos = now;
+		int ticks = (int) cooldownTickRemainder;
+		cooldownTickRemainder -= ticks;
         if (ItemHelperFunctions.ticksBeforeThrowing <= ticks) {
         	ItemHelperFunctions.ticksBeforeThrowing = 0;
         	return true;
@@ -63,6 +67,10 @@ public class ItemHelperFunctions {
         	ItemHelperFunctions.ticksBeforeThrowing -= ticks;
         	return false;
         }
+	}
+
+	public static boolean isInItemTag(Item item, TagKey<Item> tag) {
+		return BuiltInRegistries.ITEM.wrapAsHolder(item).is(tag);
 	}
 	
 	/**
@@ -206,8 +214,8 @@ public class ItemHelperFunctions {
 				int i = itemstack.getCount();
 				int j = itemstack.getDamageValue();
 				
-				if (!(newItemStack == itemstack && newItemStack.getCount() == i && newItemStack.getUseDuration() <= 0 && newItemStack.getDamageValue() == j) && 
-						!(interactionresultholder.getResult() == InteractionResult.FAIL && newItemStack.getUseDuration() > 0 && !player.isUsingItem())) {
+				if (!(newItemStack == itemstack && newItemStack.getCount() == i && newItemStack.getUseDuration(player) <= 0 && newItemStack.getDamageValue() == j) && 
+						!(interactionresultholder.getResult() == InteractionResult.FAIL && newItemStack.getUseDuration(player) > 0 && !player.isUsingItem())) {
 					if (itemstack != newItemStack) {
 						player.setItemInHand(hand, newItemStack);
 					}
@@ -231,7 +239,7 @@ public class ItemHelperFunctions {
 				if (newItemStack != itemstack) {
 					player.setItemInHand(hand, newItemStack);
 					if (newItemStack.isEmpty())
-						net.minecraftforge.event.ForgeEventFactory.onPlayerDestroyItem(player, itemstack, hand);
+						EventHooks.onPlayerDestroyItem(player, itemstack, hand);
 				}
 			}
 		}
@@ -250,7 +258,7 @@ public class ItemHelperFunctions {
 				if (okToThrow) {
 					if (level.isClientSide) {
 						// Tell the server to perform the throw as well. Necessary because the server doesn't know if the throw key is the same as the use key.
-						WebasePacketHandler.INSTANCE.sendToServer(new WebaseMessage(hand, player.getDeltaMovement(), false, tryUse));
+						PacketDistributor.sendToServer(new WebaseMessage(hand, player.getDeltaMovement(), false, tryUse));
 					}	
 				}
 				if (isExistingThrowable) {

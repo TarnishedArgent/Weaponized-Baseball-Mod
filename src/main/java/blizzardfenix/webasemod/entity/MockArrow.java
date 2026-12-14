@@ -8,7 +8,7 @@ import blizzardfenix.webasemod.init.ModEntityTypes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -17,10 +17,10 @@ import net.minecraft.world.entity.projectile.AbstractArrow;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.entity.IEntityAdditionalSpawnData;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
 
 // The sole purpose of this class is so that ThrowableBallEntity can pretend to be an instance of AbstractArrow
-public class MockArrow extends AbstractArrow implements IEntityAdditionalSpawnData {
+public class MockArrow extends AbstractArrow implements IEntityWithComplexSpawn {
 	public float lastAccessTime = -1;
 	private ThrowableBallEntity spawner;
 	private UUID spawnerid;
@@ -30,7 +30,8 @@ public class MockArrow extends AbstractArrow implements IEntityAdditionalSpawnDa
 	}
 	
 	public MockArrow(Entity originalshooter, ThrowableBallEntity spawner, double x, double y, double z, Level worldIn) {
-		super(ModEntityTypes.MOCKARROW_ENTITY.get(), x, y, z, worldIn);
+		super(ModEntityTypes.MOCKARROW_ENTITY.get(), worldIn);
+		this.setPos(x, y, z);
 		this.spawner = spawner;
 		this.spawnerid = spawner.getUUID();
 		this.setOwner(originalshooter);
@@ -42,6 +43,11 @@ public class MockArrow extends AbstractArrow implements IEntityAdditionalSpawnDa
 	@Override
 	protected ItemStack getPickupItem() {
 		return null;
+	}
+
+	@Override
+	protected ItemStack getDefaultPickupItem() {
+		return ItemStack.EMPTY;
 	}
 	
 	@Override
@@ -102,11 +108,11 @@ public class MockArrow extends AbstractArrow implements IEntityAdditionalSpawnDa
 	}
 	
 	@Override
-	public void writeSpawnData(FriendlyByteBuf buffer) {
+	public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
 	}
 
 	@Override
-	public void readSpawnData(FriendlyByteBuf additionalData) {
+	public void readSpawnData(RegistryFriendlyByteBuf additionalData) {
 	}
 	
 	@Override

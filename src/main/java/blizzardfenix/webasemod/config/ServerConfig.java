@@ -1,17 +1,17 @@
 package blizzardfenix.webasemod.config;
 
-import net.minecraftforge.common.ForgeConfigSpec;
+import net.neoforged.neoforge.common.ModConfigSpec;
 
 public class ServerConfig {
-	public static final ForgeConfigSpec.Builder BUILDER = new ForgeConfigSpec.Builder();
-	public static final ForgeConfigSpec SPEC;
+	public static final ModConfigSpec.Builder BUILDER = new ModConfigSpec.Builder();
+	public static final ModConfigSpec SPEC;
 
-	public static final ForgeConfigSpec.ConfigValue<Boolean> lite_mode;
-	public static final ForgeConfigSpec.ConfigValue<Integer> throwable_idle_time;
-	public static final ForgeConfigSpec.ConfigValue<Boolean> override_vanilla_throwables;
-	public static final ForgeConfigSpec.ConfigValue<Boolean> drop_balls;
-	public static final ForgeConfigSpec.ConfigValue<Boolean> nerf_super_slimeball;
-	public static final ForgeConfigSpec.ConfigValue<Integer> throwCooldown;
+	public static final ModConfigSpec.ConfigValue<Boolean> lite_mode;
+	public static final ModConfigSpec.ConfigValue<Integer> throwable_idle_time;
+	public static final ModConfigSpec.ConfigValue<Boolean> override_vanilla_throwables;
+	public static final ModConfigSpec.ConfigValue<Boolean> drop_balls;
+	public static final ModConfigSpec.ConfigValue<Boolean> nerf_super_slimeball;
+	public static final ModConfigSpec.ConfigValue<Integer> throwCooldown;
 	
 	static {
 		BUILDER.push("Server config for the Weaponized Baseball Mod");

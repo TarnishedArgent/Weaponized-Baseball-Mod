@@ -11,7 +11,7 @@
         }
     },
     "result": {
-        "item": "webasemod:stoneball",
+        "id": "webasemod:stoneball",
         "count": 8
     }
 }

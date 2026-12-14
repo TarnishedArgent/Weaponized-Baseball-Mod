@@ -26,21 +26,21 @@ import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtUtils;
-import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.syncher.EntityDataAccessor;
 import net.minecraft.network.syncher.EntityDataSerializers;
 import net.minecraft.network.syncher.SynchedEntityData;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.tags.EntityTypeTags;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.tags.ItemTags;
 import net.minecraft.util.Mth;
 import net.minecraft.util.profiling.ProfilerFiller;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.damagesource.IndirectEntityDamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -63,7 +63,6 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameRules;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.AbstractGlassBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.BushBlock;
@@ -74,26 +73,28 @@ import net.minecraft.world.level.block.IronBarsBlock;
 import net.minecraft.world.level.block.NoteBlock;
 import net.minecraft.world.level.block.PowderSnowBlock;
 import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.StainedGlassBlock;
 import net.minecraft.world.level.block.TargetBlock;
+import net.minecraft.world.level.block.TintedGlassBlock;
 import net.minecraft.world.level.block.TurtleEggBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.HitResult.Type;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.api.distmarker.Dist;
-import net.minecraftforge.api.distmarker.OnlyIn;
-import net.minecraftforge.common.ForgeHooks;
-import net.minecraftforge.entity.IEntityAdditionalSpawnData;
-import net.minecraftforge.event.ForgeEventFactory;
-import net.minecraftforge.network.NetworkHooks;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.tags.ITagManager;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.api.distmarker.OnlyIn;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.entity.IEntityWithComplexSpawn;
+import net.neoforged.neoforge.event.EventHooks;
+import net.neoforged.neoforge.event.level.NoteBlockEvent;
 
-public abstract class ThrowableBallEntity extends ThrowableItemProjectile implements IEntityAdditionalSpawnData {
+public abstract class ThrowableBallEntity extends ThrowableItemProjectile implements IEntityWithComplexSpawn {
 	private static final EntityDataAccessor<Byte> BOOLS = SynchedEntityData.defineId(ThrowableBallEntity.class, EntityDataSerializers.BYTE);
 	public UUID[] ballEntityHits; // All the ids of entities that were collided with during the current tick.
 	// There can be 'holes' in this array when another ball handles the collisions with this ball.
@@ -197,15 +198,15 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			properties = ModEntityTypes.DIAMOND_PROPERTIES;
 		else if (item == Items.EMERALD)
 			properties = ModEntityTypes.EMERALD_PROPERTIES;
-		else if (ItemHelperFunctions.ITEMTAGS.getTag(ItemHelperFunctions.ITEMTAGS.createTagKey(new ResourceLocation("forge","ingots"))).contains(item) && item != Items.BRICK)
+		else if (ItemHelperFunctions.isInItemTag(item, Tags.Items.INGOTS) && item != Items.BRICK)
 			properties = ModEntityTypes.INGOT_PROPERTIES;
-		else if (ItemHelperFunctions.ITEMTAGS.getTag(ItemHelperFunctions.ITEMTAGS.createTagKey(new ResourceLocation("minecraft","coals"))).contains(item))
+		else if (ItemHelperFunctions.isInItemTag(item, ItemTags.COALS))
 			properties = ModEntityTypes.COAL_PROPERTIES;
-		else if (ItemHelperFunctions.ITEMTAGS.getTag(ItemHelperFunctions.NUGGETTAG).contains(item))
+		else if (ItemHelperFunctions.isInItemTag(item, ItemHelperFunctions.NUGGETTAG))
 			properties = ModEntityTypes.NUGGET_PROPERTIES;
-		else if (item == Items.TURTLE_EGG || ItemHelperFunctions.ITEMTAGS.getTag(ItemHelperFunctions.ITEMTAGS.createTagKey(new ResourceLocation("forge","eggs"))).contains(item))
+		else if (item == Items.TURTLE_EGG || ItemHelperFunctions.isInItemTag(item, Tags.Items.EGGS))
 			properties = ModEntityTypes.EGG_PROPERTIES;
-		else if (ItemHelperFunctions.ITEMTAGS.getTag(ItemHelperFunctions.ITEMTAGS.createTagKey(new ResourceLocation("forge","slimeballs"))).contains(item))
+		else if (ItemHelperFunctions.isInItemTag(item, Tags.Items.SLIMEBALLS))
 			properties = ModEntityTypes.SLIMEBALL_PROPERTIES;
 		else if (item == Items.FIRE_CHARGE)
 			properties = ModEntityTypes.FIREBALL_PROPERTIES;
@@ -239,7 +240,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 		Vec3 motionvec = this.getDeltaMovement();
 
 		if (!this.level().isClientSide) {
-			if ((this.isOnGround() || this.isInWater()) && motionvec.lengthSqr() < this.idleSpeedSqr) {
+			if ((this.onGround() || this.isInWater()) && motionvec.lengthSqr() < this.idleSpeedSqr) {
                 // If idle for long enough, destroy
 				if(this.tickCount > this.droptimer + this.idleTime) {
 					if (ServerConfig.drop_balls.get())
@@ -428,7 +429,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 		Vec3 velocity = this.getDeltaMovement();
 		boolean nomove = false;
 		Vec3 centerposition = this.getCenterPositionVec();
-		BlockPos blockpos = new BlockPos(centerposition);
+		BlockPos blockpos = BlockPos.containing(centerposition);
 		boolean insideblock = this.level().getBlockState(blockpos).isCollisionShapeFullBlock(this.level(), blockpos);
 		
 		if (insideblock) {
@@ -438,7 +439,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 		}
 		
 		// If we are on the ground and not moving, do a simple raytrace to test if there is a block below us, in which case we can safely (and efficiently) remain in place.
-		if (this.isOnGround() && this.isIdle()) {
+		if (this.onGround() && this.isIdle()) {
 			if (!this.level().isClientSide) {
 				Vec3 pos = this.getCenterPositionVec();
 				Vec3 newpos = pos.subtract(0,0.5F,0);
@@ -490,7 +491,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			if (expmovement.z != 0)
 				this.againstZWall = false; // only works if pushed against wall not standing still
 			if (expmovement.y != 0)
-				this.onGround = false;
+				this.setOnGround(false);
 			return false;
 		}
 		if(!this.level().isClientSide) markHurt();
@@ -499,7 +500,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 		if (expmovement.z != 0)
 			this.againstZWall = zblock;
 		if (expmovement.y != 0)
-			this.onGround = yblock && expmovement.y <= 0;
+			this.setOnGround(yblock && expmovement.y <= 0);
 
 		// The position we hit is our original position plus the expected movement scaled so that the movement in other axes is also limited by the blocked axis
 		// Ensure allowedmotionvec moves us directly to the hitvec
@@ -556,7 +557,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
                 .add(new Vec3(  this.getBbWidth()/2 * Math.signum(expmovement.x),
                                 this.getBbHeight()/2 * Math.signum(expmovement.y),
                                 this.getBbWidth()/2 * Math.signum(expmovement.z))),
-                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null)).getType() != Type.MISS) {
+                ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty())).getType() != Type.MISS) {
             finalMoveVec = this.scaleHitVelocity(scaledallowedmotionvec, this.getDeltaMovement(), blockfriction, xhit, yhit, zhit);
 			finalMoveVec = collideBoundingBox(this, finalMoveVec, this.getBoundingBox(), this.level(), List.of());
 		} else {
@@ -704,16 +705,16 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			otherdiff = diff.scale(otherinertia);
 						
 			// Handle not pushing entities into the ground
-			if ((!this.isOnGround() && !entityIn.isOnGround())) {
+			if ((!this.onGround() && !entityIn.onGround())) {
 				// Just add the vertical diff if neither are on the ground
 				posvec = posvec.add(0,thisdiff.y,0);
 				otherposvec = otherposvec.subtract(0,otherdiff.y,0);
-			} else if (!this.isOnGround() || !entityIn.isOnGround()) {
+			} else if (!this.onGround() || !entityIn.onGround()) {
 				// If only one of the entities is on the ground, apply the full diff to the other one
-				if (this.isOnGround()) {
+				if (this.onGround()) {
 					//otherposvec = otherposvec.subtract(0,diff.y,0);
 				}
-				if (entityIn.isOnGround()) {
+				if (entityIn.onGround()) {
 					posvec = posvec.add(0,diff.y,0);
 				}
 			}
@@ -784,14 +785,14 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 				// That way we can still use totPosCorrection if we know that the target didn't miss this collision but simply hasn't been ticked yet.
 				// Then use totPosCorrection for unticked targets and move for missed targets.
 				Vec3 othertempmotionvec = entityIn.getDeltaMovement();
-				boolean targetOnGround = entityIn.isOnGround();
+				boolean targetOnGround = entityIn.onGround();
 				Vec3 allowedVec = collideBoundingBox(entityIn, otherposvec.subtract(otheroldposvec), entityIn.getBoundingBox(), entityIn.level(), List.of());
 				entityIn.setPos(entityIn.position().add(allowedVec));
 			    entityIn.setOnGround(targetOnGround);
 		    	entityIn.setDeltaMovement(othertempmotionvec);
 			} else {
 				Vec3 othertempmotionvec = entityIn.getDeltaMovement();
-				boolean targetOnGround = entityIn.isOnGround();
+				boolean targetOnGround = entityIn.onGround();
 			    if (!getFullPushed) entityIn.move(MoverType.SELF, otherposvec.subtract(otheroldposvec));
 			    entityIn.setOnGround(targetOnGround);
 			    if (otherposvec.y > posvec.y) {
@@ -812,7 +813,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 	 * Handle a block collision.
 	 */
 	public boolean onBlockImpact(BlockHitResult result, Vec3 centerPos, Vec3 prevvel, BlockState hitblockstate, float speed, Vec2 velocityScaling) {
-		if (net.minecraftforge.event.ForgeEventFactory.onProjectileImpact(this, result))
+		if (EventHooks.onProjectileImpact(this, result))
 			return false;
 		if (this.thrownUp && !this.hitbybat) {
 			Entity owner = this.getOwner();
@@ -849,30 +850,30 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			if (blockhit instanceof TargetBlock) {
 				this.getMockArrow();
 				hitblockstate.onProjectileHit(this.level(), hitblockstate, result, this.mockArrow);
-			} else if (blockhit instanceof TurtleEggBlock && ForgeEventFactory.getMobGriefingEvent(this.level(), this)) {
+			} else if (blockhit instanceof TurtleEggBlock && EventHooks.canEntityGrief(this.level(), this)) {
 				// If mob griefing is allowed, try to destroy an egg by mocking a player falling on it.
 				blockhit.fallOn(this.level(), hitblockstate, blockPos, level().players().get(0), impactspeed);
-			} else if ((blockhit instanceof AbstractGlassBlock)
-                    && ForgeEventFactory.getMobGriefingEvent(this.level(), this) && random.nextFloat() * this.mass * impactspeed > 0.7F) {
+			} else if ((blockhit == Blocks.GLASS || blockhit instanceof StainedGlassBlock || blockhit instanceof TintedGlassBlock)
+                    && EventHooks.canEntityGrief(this.level(), this) && random.nextFloat() * this.mass * impactspeed > 0.7F) {
 				this.level().destroyBlock(blockPos, false);
 				this.setDeltaMovement(this.getDeltaMovement().scale(0.4D));
 				return false;
 			} else if (blockhit instanceof IronBarsBlock && blockhit != Blocks.IRON_BARS
-                    && ForgeEventFactory.getMobGriefingEvent(this.level(), this) && random.nextFloat() * this.mass * impactspeed > 0.55F) {
+                    && EventHooks.canEntityGrief(this.level(), this) && random.nextFloat() * this.mass * impactspeed > 0.55F) {
 				this.level().destroyBlock(blockPos, false);
 				this.setDeltaMovement(this.getDeltaMovement().scale(0.65D));
 				return false;
 			} else if (blockhit instanceof NoteBlock) {
 				this.triggerNoteblock(hitblockstate, blockPos, blockhit);
 			} else if (blockhit instanceof CactusBlock) {
-				this.hurt(DamageSource.CACTUS, 1.0F);
+				this.hurt(this.level().damageSources().cactus(), 1.0F);
 			} else {
 				hitblockstate.onProjectileHit(this.level(), hitblockstate, result, this);
                 //Update the block, to cause falling blocks to drop.
                 hitblockstate.updateShape(result.getDirection(), hitblockstate, level(), blockPos, blockPos.relative(result.getDirection()));
 	
 				// Check if we are inside of a button block, in which case use the mock arrow to press the button.
-				BlockState thisblockstate = this.level().getBlockState(new BlockPos(centerPos));
+				BlockState thisblockstate = this.level().getBlockState(BlockPos.containing(centerPos));
 				Block thisblock = thisblockstate.getBlock();
 				
 				if (thisblock instanceof ButtonBlock) {
@@ -881,9 +882,8 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			}
 		}
 
-		ITagManager<Item> tags = ForgeRegistries.ITEMS.tags();
 		Item item = this.getItem().getItem();
-		if (item == Items.TURTLE_EGG || tags.getTag(tags.createTagKey(new ResourceLocation("forge","eggs"))).contains(item)) {
+		if (item == Items.TURTLE_EGG || ItemHelperFunctions.isInItemTag(item, Tags.Items.EGGS)) {
 			this.setDeltaMovement(Vec3.ZERO);
 			this.destroy(RemovalReason.KILLED);
 			return false;
@@ -893,8 +893,13 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 	}
 	
 	void triggerNoteblock(BlockState hitblockstate, BlockPos blockPos, Block blockhit) {
-		int newval = ForgeHooks.onNoteChange(this.level(), blockPos, hitblockstate, hitblockstate.getValue(NoteBlock.NOTE),
-				hitblockstate.cycle(NoteBlock.NOTE).getValue(NoteBlock.NOTE));
+		int oldval = hitblockstate.getValue(NoteBlock.NOTE);
+		int newval = hitblockstate.cycle(NoteBlock.NOTE).getValue(NoteBlock.NOTE);
+		NoteBlockEvent.Change event = new NoteBlockEvent.Change(this.level(), blockPos, hitblockstate, oldval, newval);
+		if (NeoForge.EVENT_BUS.post(event).isCanceled()) {
+			return;
+		}
+		newval = event.getVanillaNoteId();
 
 		hitblockstate = hitblockstate.setValue(NoteBlock.NOTE, newval);
 		this.level().setBlock(blockPos, hitblockstate, 3);
@@ -907,7 +912,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 	    * Returns whether target.hurt() returns true.
 	*/
 	public boolean onEntityImpact(EntityHitResult result) {
-		if (net.minecraftforge.event.ForgeEventFactory.onProjectileImpact(this, result))
+		if (EventHooks.onProjectileImpact(this, result))
 			return false;
 		
 		
@@ -916,7 +921,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 		float relspeed = (float) velocity.subtract(target.getDeltaMovement()).lengthSqr();
 		
 		Entity thrower = this.getOwner(); // Note: this is null on the client
-		DamageSource source;
+		DamageSource source = this.level().damageSources().thrown(this, this);
 			
 		if (this.level().isClientSide)
 			return false;
@@ -952,12 +957,12 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			}
 			
 			if (thrower != null) {
-				source = (new IndirectEntityDamageSource("ball", sourceEntity, thrower)).setProjectile();
+				source = this.level().damageSources().thrown(sourceEntity, thrower);
 				if (thrower instanceof LivingEntity) {
 					((LivingEntity) thrower).setLastHurtMob(target);
 				}
 			} else {
-				source = (new IndirectEntityDamageSource("ball", sourceEntity, this)).setProjectile();
+				source = this.level().damageSources().thrown(sourceEntity, this);
 			}
 			Vec3 targetvelocity = target.getDeltaMovement();
 
@@ -972,13 +977,13 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			if (target instanceof LivingEntity) {
 				LivingEntity livingentity = (LivingEntity) target;
 	
-				if (thrower instanceof LivingEntity) {
-					EnchantmentHelper.doPostHurtEffects(livingentity, thrower);
+				if (thrower instanceof LivingEntity && this.level() instanceof ServerLevel serverLevel) {
+					EnchantmentHelper.doPostAttackEffects(serverLevel, livingentity, source);
 				}
 			}
 			
 			if (this.isOnFire()) {
-				target.setSecondsOnFire(3);
+				target.igniteForSeconds(3);
 			}
 		}
 		
@@ -996,7 +1001,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 	
 	@Override
 	protected Vec3 limitPistonMovement(Vec3 expmovement) {
-		BlockPos newPos = new BlockPos(getCenterPositionVec().add(expmovement));
+		BlockPos newPos = BlockPos.containing(getCenterPositionVec().add(expmovement));
 		if (this.level().getBlockState(newPos).isCollisionShapeFullBlock(level(), newPos)) {
 			this.destroy(RemovalReason.KILLED);
 		}
@@ -1040,7 +1045,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 	
 	// Adapted from Entity.playStepSound to include a volume parameter
 	protected void playStepSound(BlockPos pos, BlockState blockIn, float volume) {
-		if (!blockIn.getMaterial().isLiquid()) {
+		if (blockIn.getFluidState().isEmpty()) {
 			BlockState blockstate = this.level().getBlockState(pos.above());
 	        SoundType soundtype = blockstate.getBlock() == Blocks.SNOW ? blockstate.getSoundType(this.level(), pos, this) : blockIn.getSoundType(this.level(), pos, this);
 	        this.playSound(soundtype.getStepSound(), soundtype.getVolume() * volume, soundtype.getPitch());
@@ -1071,7 +1076,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 		compound.putBoolean("useOnIdle", this.useOnIdle);
 		compound.putFloat("combodmg", this.comboDmg);
 		
-		compound.putBoolean("onGround", this.isOnGround());
+		compound.putBoolean("onGround", this.onGround());
 		compound.putBoolean("againstXWall", this.againstXWall);
 		compound.putBoolean("againstZWall", this.againstZWall);
 		compound.putBoolean("infinityHit", this.infinityHit);
@@ -1102,28 +1107,22 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
         this.useOnIdle = compound.getBoolean("useOnIdle");
         this.comboDmg = compound.getFloat("combodmg");
 
-		this.onGround =  compound.getBoolean("onGround");
+		this.setOnGround(compound.getBoolean("onGround"));
 		this.againstXWall =  compound.getBoolean("againstXWall");
 		this.againstZWall =  compound.getBoolean("againstZWall");
 		this.infinityHit =  compound.getBoolean("infinityHit");
 	}
 	
-	/** Necessary for rendering */
 	@Override
-	public Packet<?> getAddEntityPacket() {
-		return NetworkHooks.getEntitySpawningPacket(this);
-	}
-
-	@Override
-	public void writeSpawnData(FriendlyByteBuf buffer) {
-		buffer.writeBoolean(this.onGround);
+	public void writeSpawnData(RegistryFriendlyByteBuf buffer) {
+		buffer.writeBoolean(this.onGround());
 		Entity owner = this.getOwner();
 		buffer.writeInt(owner != null ? owner.getId() : -1);
 	}
 
 	@Override
-	public void readSpawnData(FriendlyByteBuf additionalData) {
-		this.onGround = additionalData.readBoolean();
+	public void readSpawnData(RegistryFriendlyByteBuf additionalData) {
+		this.setOnGround(additionalData.readBoolean());
 		
 		int entityid = additionalData.readInt();
 		if (entityid >= 0)
@@ -1146,8 +1145,8 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 
 		Entity directEntity = source.getDirectEntity();
 		// If we got hit by an arrow or trident, or we are relatively easily destroyable and hit a cactus, destroy this throwable.
-		if (source == DamageSource.CRAMMING || (directEntity != null && (directEntity.getType().is(EntityTypeTags.ARROWS) 
-				|| directEntity instanceof ThrownTrident)) || (source == DamageSource.CACTUS && random.nextFloat() < this.destroyChance * 10)) {
+		if (source.is(DamageTypes.CRAMMING) || (directEntity != null && (directEntity.getType().is(EntityTypeTags.ARROWS) 
+				|| directEntity instanceof ThrownTrident)) || (source.is(DamageTypes.CACTUS) && random.nextFloat() < this.destroyChance * 10)) {
 			this.destroy(RemovalReason.KILLED);
 			return true;
 		}
@@ -1166,7 +1165,7 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 			}
 		}
 
-		if (source.isFire()) {
+		if (source.is(DamageTypeTags.IS_FIRE)) {
 			this.markHurt();
 			this.health = (int)((float)this.health - amount);
 			if (this.health <= 0) {
@@ -1270,8 +1269,8 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 	}
 
 	public void getMockArrow(Boolean createNew) {
-		if ((this.mockArrow == null || !this.mockArrow.isAddedToWorld()) && this.level() instanceof ServerLevel) {
-			if (this.arrowId != null && this.mockArrow.isAddedToWorld()) {
+		if ((this.mockArrow == null || !this.mockArrow.isAddedToLevel()) && this.level() instanceof ServerLevel) {
+			if (this.arrowId != null && this.mockArrow.isAddedToLevel()) {
 				Entity entity = ((ServerLevel) this.level()).getEntity(this.arrowId);
 				if (entity instanceof MockArrow) {
 					this.mockArrow = (MockArrow) entity;
@@ -1332,9 +1331,9 @@ public abstract class ThrowableBallEntity extends ThrowableItemProjectile implem
 	
 	// Adapted from AbstractArrow ------------------------------------------------------------
 	@Override
-	protected void defineSynchedData() {
-		super.defineSynchedData();
-		this.entityData.define(BOOLS, (byte) 0);
+	protected void defineSynchedData(SynchedEntityData.Builder builder) {
+		super.defineSynchedData(builder);
+		builder.define(BOOLS, (byte) 0);
 	}
 	
 	private void setFlag(int index, boolean bool) {

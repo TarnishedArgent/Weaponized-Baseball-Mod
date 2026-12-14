@@ -2,13 +2,11 @@ package blizzardfenix.webasemod.entity;
 
 import blizzardfenix.webasemod.init.ModEntityTypes;
 import blizzardfenix.webasemod.items.ItemHelperFunctions;
-import net.minecraft.network.protocol.Packet;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.projectile.ThrownEgg;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.HitResult;
-import net.minecraftforge.network.NetworkHooks;
 
 public class PickableEggEntity extends ThrownEgg {
 	public boolean returnToInventory = false;
@@ -48,9 +46,4 @@ public class PickableEggEntity extends ThrownEgg {
 		return true;
 	}
 
-//	/** Necessary for rendering */
-	@Override
-	public Packet<?> getAddEntityPacket() {
-		return NetworkHooks.getEntitySpawningPacket(this);
-	}
 }

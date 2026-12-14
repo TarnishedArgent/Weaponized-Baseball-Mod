@@ -9,44 +9,44 @@ import blizzardfenix.webasemod.entity.PickableEnderPearlEntity;
 import blizzardfenix.webasemod.entity.PickableExperienceBottleEntity;
 import blizzardfenix.webasemod.entity.PickablePotionEntity;
 import blizzardfenix.webasemod.entity.PickableSnowballEntity;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
-import net.minecraftforge.registries.DeferredRegister;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.registries.RegistryObject;
+import net.neoforged.neoforge.registries.DeferredHolder;
+import net.neoforged.neoforge.registries.DeferredRegister;
 
 public class ModEntityTypes {
 
-	public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, BaseballMod.MODID);
+	public static final DeferredRegister<EntityType<?>> ENTITY_TYPES = DeferredRegister.create(BuiltInRegistries.ENTITY_TYPE, BaseballMod.MODID);
 	private static final EntityType.Builder<BouncyBallEntity> THROWABLE_ITEM_ENTITY_BUILDER = EntityType.Builder.<BouncyBallEntity>
 		of(BouncyBallEntity::new, MobCategory.MISC).setShouldReceiveVelocityUpdates(true).updateInterval(1).clientTrackingRange(6).setTrackingRange(6);
 
 	public static final String THROWABLE_ITEM_NAME = "throwable_item";
-	public static final RegistryObject<EntityType<BouncyBallEntity>> THROWABLE_ITEM_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<BouncyBallEntity>> THROWABLE_ITEM_ENTITY =
 			ENTITY_TYPES.register(THROWABLE_ITEM_NAME, () -> THROWABLE_ITEM_ENTITY_BUILDER
 				.sized(0.34F, 0.34F) // 0.35 means that the bounding box exactly encloses the baseball sprite.
-				.build(new ResourceLocation(BaseballMod.MODID, THROWABLE_ITEM_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, THROWABLE_ITEM_NAME).toString()));
 	
 	public static final String MEDIUM_THROWABLE_ITEM_NAME = "medium_throwable_item";
-	public static final RegistryObject<EntityType<BouncyBallEntity>> MEDIUM_THROWABLE_ITEM_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<BouncyBallEntity>> MEDIUM_THROWABLE_ITEM_ENTITY =
 			ENTITY_TYPES.register(MEDIUM_THROWABLE_ITEM_NAME, () -> THROWABLE_ITEM_ENTITY_BUILDER
 				.sized(0.3F, 0.3F)
-				.build(new ResourceLocation(BaseballMod.MODID, MEDIUM_THROWABLE_ITEM_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, MEDIUM_THROWABLE_ITEM_NAME).toString()));
 	
 	public static final String SMALL_THROWABLE_ITEM_NAME = "small_throwable_item";
-	public static final RegistryObject<EntityType<BouncyBallEntity>> SMALL_THROWABLE_ITEM_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<BouncyBallEntity>> SMALL_THROWABLE_ITEM_ENTITY =
 			ENTITY_TYPES.register(SMALL_THROWABLE_ITEM_NAME, () -> THROWABLE_ITEM_ENTITY_BUILDER
 				.sized(0.2F, 0.2F)
-				.build(new ResourceLocation(BaseballMod.MODID, SMALL_THROWABLE_ITEM_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, SMALL_THROWABLE_ITEM_NAME).toString()));
 
 	public static final String BOUNCY_FIREBALL_NAME = "bouncy_fireball";
-	public static final RegistryObject<EntityType<BouncyFireBallEntity>> BOUNCY_FIREBALL_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<BouncyFireBallEntity>> BOUNCY_FIREBALL_ENTITY =
 			ENTITY_TYPES.register(BOUNCY_FIREBALL_NAME, () -> EntityType.Builder.<BouncyFireBallEntity>
 				of(BouncyFireBallEntity::new, MobCategory.MISC)
 				.setShouldReceiveVelocityUpdates(true).updateInterval(1).clientTrackingRange(6)
 				.sized(0.3125F, 0.3125F)
-				.build(new ResourceLocation(BaseballMod.MODID, BOUNCY_FIREBALL_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, BOUNCY_FIREBALL_NAME).toString()));
 
 	public static final ThrowableProperties BASEBALL_PROPERTIES = new ThrowableProperties.Builder().build();
 	public static final ThrowableProperties BRICK_PROPERTIES = new ThrowableProperties.Builder()
@@ -96,40 +96,40 @@ public class ModEntityTypes {
 			.batHitDmg(1.5F).batHitSpeed(1.4F).baseDmg(0.2F).build();
 	
 	public static final String MOCKARROW_NAME = "mock_arrow";
-	public static final RegistryObject<EntityType<MockArrow>> MOCKARROW_ENTITY = ENTITY_TYPES.register(MOCKARROW_NAME, () -> 
+	public static final DeferredHolder<EntityType<?>, EntityType<MockArrow>> MOCKARROW_ENTITY = ENTITY_TYPES.register(MOCKARROW_NAME, () -> 
 		EntityType.Builder.<MockArrow>of(MockArrow::new, MobCategory.MISC)
 			.sized(0.35F, 0.35F)
-			.build(new ResourceLocation(BaseballMod.MODID, MOCKARROW_NAME).toString()));
+			.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, MOCKARROW_NAME).toString()));
 	
 	public static final String PICKABLE_SNOWBALL_NAME = "snowball_pickable";
-	public static final RegistryObject<EntityType<PickableSnowballEntity>> PICKABLE_SNOWBALL_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<PickableSnowballEntity>> PICKABLE_SNOWBALL_ENTITY =
 			ENTITY_TYPES.register(PICKABLE_SNOWBALL_NAME, () -> EntityType.Builder.<PickableSnowballEntity>
 				of(PickableSnowballEntity::new, MobCategory.MISC)
 				.sized(0.34F, 0.34F).clientTrackingRange(6).updateInterval(10)
-				.build(new ResourceLocation(BaseballMod.MODID, PICKABLE_SNOWBALL_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, PICKABLE_SNOWBALL_NAME).toString()));
 	public static final String PICKABLE_EGG_NAME = "egg_pickable";
-	public static final RegistryObject<EntityType<PickableEggEntity>> PICKABLE_EGG_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<PickableEggEntity>> PICKABLE_EGG_ENTITY =
 			ENTITY_TYPES.register(PICKABLE_EGG_NAME, () -> EntityType.Builder.<PickableEggEntity>
 				of(PickableEggEntity::new, MobCategory.MISC)
 				.sized(0.34F, 0.34F).clientTrackingRange(6).updateInterval(10)
-				.build(new ResourceLocation(BaseballMod.MODID, PICKABLE_EGG_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, PICKABLE_EGG_NAME).toString()));
 	public static final String PICKABLE_ENDER_PEARL_NAME = "ender_pearl_pickable";
-	public static final RegistryObject<EntityType<PickableEnderPearlEntity>> PICKABLE_ENDER_PEARL_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<PickableEnderPearlEntity>> PICKABLE_ENDER_PEARL_ENTITY =
 			ENTITY_TYPES.register(PICKABLE_ENDER_PEARL_NAME, () -> EntityType.Builder.<PickableEnderPearlEntity>
 				of(PickableEnderPearlEntity::new, MobCategory.MISC)
 				.sized(0.34F, 0.34F).clientTrackingRange(6).updateInterval(10)
-				.build(new ResourceLocation(BaseballMod.MODID, PICKABLE_ENDER_PEARL_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, PICKABLE_ENDER_PEARL_NAME).toString()));
 	public static final String PICKABLE_POTION_NAME = "potion_pickable";
-	public static final RegistryObject<EntityType<PickablePotionEntity>> PICKABLE_POTION_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<PickablePotionEntity>> PICKABLE_POTION_ENTITY =
 			ENTITY_TYPES.register(PICKABLE_POTION_NAME, () -> EntityType.Builder.<PickablePotionEntity>
 				of(PickablePotionEntity::new, MobCategory.MISC)
 				.sized(0.25F, 0.25F).clientTrackingRange(6).updateInterval(10)
-				.build(new ResourceLocation(BaseballMod.MODID, PICKABLE_POTION_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, PICKABLE_POTION_NAME).toString()));
 	public static final String PICKABLE_EXPERIENCE_BOTTLE_NAME = "experience_bottle_pickable";
-	public static final RegistryObject<EntityType<PickableExperienceBottleEntity>> PICKABLE_EXPERIENCE_BOTTLE_ENTITY =
+	public static final DeferredHolder<EntityType<?>, EntityType<PickableExperienceBottleEntity>> PICKABLE_EXPERIENCE_BOTTLE_ENTITY =
 			ENTITY_TYPES.register(PICKABLE_EXPERIENCE_BOTTLE_NAME, () -> EntityType.Builder.<PickableExperienceBottleEntity>
 				of(PickableExperienceBottleEntity::new, MobCategory.MISC)
 				.sized(0.34F, 0.34F).clientTrackingRange(4).updateInterval(10)
-				.build(new ResourceLocation(BaseballMod.MODID, PICKABLE_EXPERIENCE_BOTTLE_NAME).toString()));
+				.build(ResourceLocation.fromNamespaceAndPath(BaseballMod.MODID, PICKABLE_EXPERIENCE_BOTTLE_NAME).toString()));
 }
 

@@ -11,11 +11,11 @@
             "item": "minecraft:quartz"
         },
         "J": {
-            "tag": "forge:slimeballs"
+            "tag": "c:slimeballs"
         }
     },
     "result": {
-        "item": "webasemod:golfball",
+        "id": "webasemod:golfball",
         "count": 2
     }
 }

@@ -1,6 +1,7 @@
 package blizzardfenix.webasemod.entity;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -30,7 +31,7 @@ public class BouncyFireBallEntity extends BouncyBallEntity {
 
 	@Override
 	public void tick() {
-		this.setSecondsOnFire(1);
+		this.igniteForSeconds(1);
 		
 		super.tick();
 		
@@ -41,10 +42,11 @@ public class BouncyFireBallEntity extends BouncyBallEntity {
 	@Override
 	public void hitBall(Vec3 shootvec, float inaccuracy) {		
 		//Spawn fire charge entity and delete this entity
-		SmallFireball smallfireballentity = new SmallFireball(this.level(), (LivingEntity) this.getOwner(), // Must be a livingentity if hit with bat
-				shootvec.x + 0.0075D * (double)inaccuracy, 
-				shootvec.y + 0.0075D * (double)inaccuracy, 
-				shootvec.z + 0.0075D * (double)inaccuracy);
+		Vec3 direction = new Vec3(
+				shootvec.x + 0.0075D * (double) inaccuracy,
+				shootvec.y + 0.0075D * (double) inaccuracy,
+				shootvec.z + 0.0075D * (double) inaccuracy);
+		SmallFireball smallfireballentity = new SmallFireball(this.level(), (LivingEntity) this.getOwner(), direction);
         smallfireballentity.setPos(this.getX(), this.getY(), this.getZ());
         this.level().addFreshEntity(smallfireballentity);
 		this.remove(RemovalReason.DISCARDED);
@@ -52,7 +54,7 @@ public class BouncyFireBallEntity extends BouncyBallEntity {
 	
 	@Override
 	public boolean hurt(DamageSource source, float amount) {
-		if (source.isFire())
+		if (source.is(DamageTypeTags.IS_FIRE))
 			return false;
 		else
 			return super.hurt(source, amount);

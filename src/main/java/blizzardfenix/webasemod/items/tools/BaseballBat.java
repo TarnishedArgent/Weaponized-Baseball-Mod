@@ -1,6 +1,5 @@
 package blizzardfenix.webasemod.items.tools;
 
-import java.util.Map;
 import java.util.Random;
 import java.util.function.Predicate;
 
@@ -20,8 +19,10 @@ import blizzardfenix.webasemod.entity.PickableSnowballEntity;
 import blizzardfenix.webasemod.init.ModItems;
 import blizzardfenix.webasemod.items.ItemHelperFunctions;
 import blizzardfenix.webasemod.server.WebaseMessage;
-import blizzardfenix.webasemod.server.WebasePacketHandler;
+import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
@@ -43,9 +44,9 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.gameevent.GameEvent;
-import net.minecraft.world.level.material.Material;
 import net.minecraft.world.phys.Vec3;
-import net.minecraftforge.common.ForgeHooks;
+import net.neoforged.neoforge.common.Tags;
+import net.neoforged.neoforge.network.PacketDistributor;
 
 public class BaseballBat extends SwordItem {
 	Logger logger = LogManager.getLogger(BaseballMod.MODID + " BaseballBat");
@@ -53,7 +54,7 @@ public class BaseballBat extends SwordItem {
 	public boolean consecutiveUse = false;
 	
 	public BaseballBat(Tier tier, Properties builder) {
-		super(tier, 1, -2.8F, builder);
+		super(tier, builder.attributes(SwordItem.createAttributes(tier, 1, -2.8F)));
 	}
 
 	@Override
@@ -66,43 +67,43 @@ public class BaseballBat extends SwordItem {
 				BouncyBallEntity ballentity = null;
 				if (isBouncyBall) {
 					ballentity = (BouncyBallEntity) entity;
-					ballentity.comboDmg += 0.125F * this.getDamage() + ballentity.batHitDmg; // Wood has getDamage 1, Netherite as getDamage 5
-			        float shootspeed = ballentity.batHitSpeed * (0.46F * this.getDamage());
+					ballentity.comboDmg += 0.125F * this.getBatDamage() + ballentity.batHitDmg;
+			        float shootspeed = ballentity.batHitSpeed * (0.46F * this.getBatDamage());
 			        Vec3 newvel = player.getLookAngle().scale(shootspeed);
 			        ballentity.hitbybat = true;
 			        
 			        // Apply enchantments
-			        if (EnchantmentHelper.getItemEnchantmentLevel(Enchantments.INFINITY_ARROWS, stack) > 0 && !ballentity.infinityHit 
+			        if (getEnchantmentLevel(player, stack, Enchantments.INFINITY) > 0 && !ballentity.infinityHit 
 			        		&& ballentity.Pickup == Pickup.ALLOWED) {
 			        	ballentity.infinityHit = true;
 			        	ballentity.Pickup = Pickup.CREATIVE_ONLY;
 			        	player.getInventory().add(throwableentity.getItem().copy());
 			        }
 			        
-		            int power = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.POWER_ARROWS, stack);
+		            int power = getEnchantmentLevel(player, stack, Enchantments.POWER);
 		            if (power > 0) {
 		            	ballentity.comboDmg += (double)power * 0.5D + 0.5D;
 		            }		
-		            int punch = EnchantmentHelper.getItemEnchantmentLevel(Enchantments.PUNCH_ARROWS, stack);
+		            int punch = getEnchantmentLevel(player, stack, Enchantments.PUNCH);
 		            if (punch > 0) {
 		            	ballentity.mass += punch * 10;
 		            }		
-		            int fire = EnchantmentHelper.getFireAspect(player);
+		            int fire = getEnchantmentLevel(player, stack, Enchantments.FIRE_ASPECT);
 		            if (fire > 0) {
 		            	ballentity.health += fire * 4;
-		            	ballentity.setSecondsOnFire(fire * 4);
+		            	ballentity.igniteForSeconds(fire * 4);
 		            }		            
-		            if (EnchantmentHelper.getItemEnchantmentLevel(Enchantments.FLAMING_ARROWS, stack) > 0) {
+		            if (getEnchantmentLevel(player, stack, Enchantments.FLAME) > 0) {
 		            	ballentity.health += 100;
-		            	ballentity.setSecondsOnFire(100);
+		            	ballentity.igniteForSeconds(100);
 		            }
 		            
-			        ballentity.hitBall(newvel, ballentity.baseInaccuracy * 3F + 8F / (this.getDamage()) - 1.6F);
+			        ballentity.hitBall(newvel, ballentity.baseInaccuracy * 3F + 8F / this.getBatDamage() - 1.6F);
 				} else {
 					// Hit a throwable that is not an instance of BouncyBallEntity
-			        float shootspeed = 1.2F * (0.46F * this.getDamage());
+			        float shootspeed = 1.2F * (0.46F * this.getBatDamage());
 			        Vec3 newvel = player.getLookAngle().scale(shootspeed);
-					float inaccuracy = 3F + 8F / (this.getDamage()) - 1.6F;
+					float inaccuracy = 3F + 8F / this.getBatDamage() - 1.6F;
 					throwableentity.setDeltaMovement(newvel.normalize().add(this.random.nextGaussian() * 0.0075D * (double)inaccuracy, 
 							this.random.nextGaussian() * 0.0075D * (double)inaccuracy, 
 							this.random.nextGaussian() * 0.0075D * (double)inaccuracy).scale((double)newvel.length()));
@@ -117,9 +118,7 @@ public class BaseballBat extends SwordItem {
 				throwableentity.gameEvent(GameEvent.PROJECTILE_SHOOT, player);
 				if (this.consecutiveUse) this.consecutiveUse = false;
 	            //Reduce bat durability when hitting a ball
-	            stack.hurtAndBreak(1, player, (consumedEntity) -> {
-		        	consumedEntity.broadcastBreakEvent(EquipmentSlot.MAINHAND); // Broadcasts whenever this bat breaks
-		        });
+	            stack.hurtAndBreak(1, player, EquipmentSlot.MAINHAND);
 			}
 		}
 				
@@ -134,7 +133,7 @@ public class BaseballBat extends SwordItem {
 				ItemStack throwableItem = BaseballBat.getProjectile(itemstack, player);
 				if (!throwableItem.isEmpty() && ItemHelperFunctions.checkThrowDelay()) {
 					// Tell the server to perform the throw as well. Necessary because the server doesn't know the player's velocity (also consistency with regular throwing)
-					WebasePacketHandler.INSTANCE.sendToServer(new WebaseMessage(hand, player.getDeltaMovement(), true, false));
+					PacketDistributor.sendToServer(new WebaseMessage(hand, player.getDeltaMovement(), true, false));
 					
 					InteractionResult result = ItemHelperFunctions.throwBallUp(level, player, hand, throwableItem);
 					if (result.consumesAction()) {
@@ -162,17 +161,16 @@ public class BaseballBat extends SwordItem {
 		
 		ItemStack throwableItem = BaseballBat.getHeldProjectile(player, predicate);
 		if (!throwableItem.isEmpty()) {
-			return ForgeHooks.getProjectile(player, itemstack, throwableItem);
+			return throwableItem;
 		} else {
 			for (int i = 0; i < player.getInventory().getContainerSize(); ++i) {
 				throwableItem = player.getInventory().getItem(i);
 				if (predicate.test(throwableItem)) {
-					return ForgeHooks.getProjectile(player, itemstack, throwableItem);
+					return throwableItem;
 				}
 			}
 
-			return ForgeHooks.getProjectile(player, itemstack,
-					player.getAbilities().instabuild ? new ItemStack(ModItems.BASIC_BASEBALL.get()) : ItemStack.EMPTY);
+			return player.getAbilities().instabuild ? new ItemStack(ModItems.BASIC_BASEBALL.get()) : ItemStack.EMPTY;
 		}
 	}
 
@@ -184,23 +182,30 @@ public class BaseballBat extends SwordItem {
 		}
 	}
 
+	public float getBatDamage() {
+		return this.getTier().getAttackDamageBonus() + 1.0F;
+	}
+
+	private static int getEnchantmentLevel(Player player, ItemStack stack, ResourceKey<Enchantment> enchantmentKey) {
+		Holder<Enchantment> enchantment = player.registryAccess().lookupOrThrow(Registries.ENCHANTMENT).getOrThrow(enchantmentKey);
+		return EnchantmentHelper.getItemEnchantmentLevel(enchantment, stack);
+	}
+
 	@Override
 	public int getBurnTime(ItemStack itemStack, @Nullable RecipeType<?> recipeType) {
 		return this.getTier() == Tiers.WOOD ? 200 : 0;
 	}
 
 	@Override
-	public boolean isCorrectToolForDrops(BlockState blockState) {
-		Material material = blockState.getMaterial();
-		return blockState.is(Blocks.BEE_NEST) || blockState.is(Blocks.BEEHIVE) || material == Material.CACTUS;
+	public boolean isCorrectToolForDrops(ItemStack stack, BlockState blockState) {
+		return blockState.is(Blocks.BEE_NEST) || blockState.is(Blocks.BEEHIVE) || blockState.is(Blocks.CACTUS);
 	}
 
 	@Override
 	public float getDestroySpeed(ItemStack itemStack, BlockState blockState) {
-		Material material = blockState.getMaterial();
 		if (blockState.is(Blocks.BEE_NEST) || blockState.is(Blocks.BEEHIVE))
 			return 2.0F;
-		return material == Material.CACTUS || material == Material.GLASS || material == Material.BUILDABLE_GLASS ||
+		return blockState.is(Blocks.CACTUS) || blockState.is(Tags.Blocks.GLASS_BLOCKS) || blockState.is(Tags.Blocks.GLASS_PANES) ||
 				blockState.is(Blocks.LANTERN) || blockState.is(Blocks.SEA_LANTERN) ? 3.0F : 1.0F;
 	}
 
@@ -208,25 +213,22 @@ public class BaseballBat extends SwordItem {
 	public boolean mineBlock(ItemStack itemStack, Level world, BlockState blockState, BlockPos blockPos,
 			LivingEntity entity) {
 		if (blockState.getDestroySpeed(world, blockPos) != 0.0F) {
-			itemStack.hurtAndBreak(2, entity, (p_220044_0_) -> {
-				p_220044_0_.broadcastBreakEvent(EquipmentSlot.MAINHAND);
-			});
+			itemStack.hurtAndBreak(2, entity, EquipmentSlot.MAINHAND);
 		}
 
 		return true;
 	}
 	
 	@Override
-	public boolean canApplyAtEnchantingTable(ItemStack stack, Enchantment enchantment) {
-		return enchantment == Enchantments.INFINITY_ARROWS || enchantment == Enchantments.POWER_ARROWS || 
-				enchantment == Enchantments.PUNCH_ARROWS || enchantment == Enchantments.FLAMING_ARROWS || 
-				(enchantment != Enchantments.SHARPNESS && super.canApplyAtEnchantingTable(stack, enchantment));
+	public boolean supportsEnchantment(ItemStack stack, Holder<Enchantment> enchantment) {
+		return enchantment.is(Enchantments.INFINITY) || enchantment.is(Enchantments.POWER) ||
+				enchantment.is(Enchantments.PUNCH) || enchantment.is(Enchantments.FLAME) ||
+				(!enchantment.is(Enchantments.SHARPNESS) && super.supportsEnchantment(stack, enchantment));
 	}
 	
 	@Override
 	public boolean isBookEnchantable(ItemStack stack, ItemStack book) {
-		Map<Enchantment, Integer> enchmap = EnchantmentHelper.getEnchantments(book);
-		
-		return !enchmap.containsKey(Enchantments.SHARPNESS) && super.isBookEnchantable(stack, book);
+		return EnchantmentHelper.getEnchantmentsForCrafting(book).keySet().stream()
+				.noneMatch(enchantment -> enchantment.is(Enchantments.SHARPNESS)) && super.isBookEnchantable(stack, book);
 	}
 }

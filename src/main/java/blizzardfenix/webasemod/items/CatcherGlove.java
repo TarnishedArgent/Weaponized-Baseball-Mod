@@ -9,6 +9,7 @@ import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
@@ -16,12 +17,12 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.Vec3;
 
 public class CatcherGlove extends Item {
-	float range = 25;
+	float range = 3;
 	float dotAngle = 0.6F;
 	Random random = new Random();
 
 	public CatcherGlove(Properties properties) {
-		super(properties.defaultDurability(250));
+		super(properties.durability(250));
 	}
 
 	@Override
@@ -29,7 +30,6 @@ public class CatcherGlove extends Item {
 		ItemStack itemstack = player.getItemInHand(hand);
 		level.playSound((Player) null, player.getX(), player.getY(), player.getZ(), SoundEvents.ARMOR_EQUIP_LEATHER, SoundSource.NEUTRAL, 0.5F,
 				0.4F / (random.nextFloat() * 0.4F + 0.8F));
-		player.getCooldowns().addCooldown(this, 40);
 		
 		if (!level.isClientSide) {
 			// Pick up any balls within a certain range and close enough to where the player is looking.
@@ -42,9 +42,8 @@ public class CatcherGlove extends Item {
 				}
 			}
 			if (!player.getAbilities().instabuild) {
-				itemstack.hurtAndBreak(1, player, (playerentity) -> {
-					playerentity.broadcastBreakEvent(hand);
-				});
+				EquipmentSlot slot = hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
+				itemstack.hurtAndBreak(1, player, slot);
 			}
 		}
 		player.awardStat(Stats.ITEM_USED.get(this));

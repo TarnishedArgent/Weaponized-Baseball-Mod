@@ -13,7 +13,10 @@ import blizzardfenix.webasemod.items.ItemHelperFunctions;
 import blizzardfenix.webasemod.items.tools.BaseballBat;
 import net.minecraft.Util;
 import net.minecraft.core.Position;
-import net.minecraft.core.dispenser.AbstractProjectileDispenseBehavior;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.Direction;
+import net.minecraft.core.dispenser.BlockSource;
+import net.minecraft.core.dispenser.DefaultDispenseItemBehavior;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.InteractionResultHolder;
 import net.minecraft.world.entity.Entity;
@@ -26,14 +29,13 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.DispenserBlock;
-import net.minecraftforge.event.RegisterCommandsEvent;
-import net.minecraftforge.event.TagsUpdatedEvent;
-import net.minecraftforge.event.entity.living.LivingHurtEvent;
-import net.minecraftforge.event.entity.player.PlayerInteractEvent;
-import net.minecraftforge.eventbus.api.SubscribeEvent;
-import net.minecraftforge.fml.common.Mod.EventBusSubscriber;
-import net.minecraftforge.registries.ForgeRegistries;
-import net.minecraftforge.server.command.ConfigCommand;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.event.RegisterCommandsEvent;
+import net.neoforged.neoforge.event.TagsUpdatedEvent;
+import net.neoforged.neoforge.event.entity.living.LivingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
+import net.neoforged.neoforge.server.command.ConfigCommand;
 
 @EventBusSubscriber(modid = BaseballMod.MODID)
 public class ModEventSubscriber {
@@ -49,35 +51,39 @@ public class ModEventSubscriber {
     
     @SubscribeEvent
     public static void onTagsUpdated(TagsUpdatedEvent event) {
-    	ItemHelperFunctions.ITEMTAGS = ForgeRegistries.ITEMS.tags();
-    	
     	// Set the ability for dispensers to shoot balls
-    	ItemHelperFunctions.ITEMTAGS.getTag(ItemHelperFunctions.THROWABLEITEMTAG).forEach((item) -> {
+    	BuiltInRegistries.ITEM.getTagOrEmpty(ItemHelperFunctions.THROWABLEITEMTAG).forEach((holder) -> {
+			Item item = holder.value();
 			// Fireballs and eggs already have different dispenser behaviour. Also ignore any throwable items from other mods, as they might have different use functionality defined already.
-			String namespace = ForgeRegistries.ITEMS.getKey(item).getNamespace();
-            if (item == Items.FIRE_CHARGE || item == Items.EGG || (namespace != "minecraft" && !namespace.equals(BaseballMod.MODID)))
+			String namespace = BuiltInRegistries.ITEM.getKey(item).getNamespace();
+            if (item == Items.FIRE_CHARGE || item == Items.EGG || (!namespace.equals("minecraft") && !namespace.equals(BaseballMod.MODID)))
     			return;
-    		DispenserBlock.registerBehavior(item, new AbstractProjectileDispenseBehavior() {
-    			protected Projectile getProjectile(Level world, Position pos, ItemStack itemstack) {
-    				return Util.make(
-    						itemstack.is(ItemHelperFunctions.NUGGETTAG)
-							? new BouncyBallEntity(ModEntityTypes.SMALL_THROWABLE_ITEM_ENTITY.get(), world, pos.x(), pos.y(), pos.z())
+    		DispenserBlock.registerBehavior(item, new DefaultDispenseItemBehavior() {
+				@Override
+				protected ItemStack execute(BlockSource source, ItemStack itemStack) {
+					Position position = DispenserBlock.getDispensePosition(source);
+					Level level = source.level();
+					BouncyBallEntity ballEntity = itemStack.is(ItemHelperFunctions.NUGGETTAG)
+							? new BouncyBallEntity(ModEntityTypes.SMALL_THROWABLE_ITEM_ENTITY.get(), level, position.x(), position.y(), position.z())
 							: (ItemHelperFunctions.isMediumThrowable(item)
-								? new BouncyBallEntity(ModEntityTypes.MEDIUM_THROWABLE_ITEM_ENTITY.get(), world, pos.x(), pos.y(), pos.z())
-								: new BouncyBallEntity(ModEntityTypes.THROWABLE_ITEM_ENTITY.get(), world, pos.x(), pos.y(), pos.z())), 
-						(ballEntity) -> {
-							ballEntity.setItem(itemstack);
-							ballEntity.comboDmg += 0.125F * 4 + ballEntity.batHitDmg; // Equivalent to hitting with stone bat
-							ballEntity.hitbybat = true;
-							ballEntity.Pickup = AbstractArrow.Pickup.ALLOWED;
-    				});
-    			}
-    		});
+									? new BouncyBallEntity(ModEntityTypes.MEDIUM_THROWABLE_ITEM_ENTITY.get(), level, position.x(), position.y(), position.z())
+									: new BouncyBallEntity(ModEntityTypes.THROWABLE_ITEM_ENTITY.get(), level, position.x(), position.y(), position.z()));
+					ballEntity.setItem(itemStack);
+					ballEntity.comboDmg += 0.125F * 4 + ballEntity.batHitDmg;
+					ballEntity.hitbybat = true;
+					ballEntity.Pickup = AbstractArrow.Pickup.ALLOWED;
+					Direction direction = source.state().getValue(DispenserBlock.FACING);
+					ballEntity.shoot(direction.getStepX(), direction.getStepY() + 0.1F, direction.getStepZ(), 1.1F, 6.0F);
+					level.addFreshEntity(ballEntity);
+					itemStack.shrink(1);
+					return itemStack;
+				}
+			});
     	});
     }
     
     @SubscribeEvent
-    public static void onLivingHurt(LivingHurtEvent event) {
+    public static void onLivingDamage(LivingDamageEvent.Post event) {
     	LivingEntity target = event.getEntity();
 		// Apply extra knockback if the target was hit with a bat
 		// (There don't seem to be any hooks for when an item is used to hit something that aren't limited to player attacks)
@@ -86,8 +92,8 @@ public class ModEventSubscriber {
 			return;
 		LivingEntity attacker = (LivingEntity) sourceEntity;
 		Item item = attacker.getMainHandItem().getItem();
-		if(item instanceof BaseballBat && target.invulnerableTime == 20) { // Otherwise the entity would not normally have knockback applied in the hurt function
-			target.knockback(0.3F * ((BaseballBat)item).getDamage() - 0.2F, attacker.getX() - target.getX(), attacker.getZ() - target.getZ());
+		if(item instanceof BaseballBat && target.invulnerableTime == 20 && event.getNewDamage() > 0) { // Otherwise the entity would not normally have knockback applied in the hurt function
+			target.knockback(0.3F * ((BaseballBat)item).getBatDamage() - 0.2F, attacker.getX() - target.getX(), attacker.getZ() - target.getZ());
 		}
     }
 

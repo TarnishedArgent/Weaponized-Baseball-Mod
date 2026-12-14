@@ -1,23 +1,13 @@
 package blizzardfenix.webasemod.server;
 
-import blizzardfenix.webasemod.BaseballMod;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraftforge.network.NetworkRegistry;
-import net.minecraftforge.network.simple.SimpleChannel;
+import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.PayloadRegistrar;
 
-// CURRENTLY NOT USED
 public class WebasePacketHandler {
 	private static final String PROTOCOL_VERSION = "1";
-	public static final SimpleChannel INSTANCE = NetworkRegistry.newSimpleChannel(
-	    new ResourceLocation(BaseballMod.MODID, "main"),
-	    () -> PROTOCOL_VERSION,
-	    PROTOCOL_VERSION::equals,
-	    PROTOCOL_VERSION::equals
-	);
-	
-	public static final byte SEED_MESSAGE_ID = 22;
-	
-	public static void init() {
-		INSTANCE.registerMessage(0, WebaseMessage.class, WebaseMessage::encode, WebaseMessage::decode, WebaseMessage::handle);
+
+	public static void register(RegisterPayloadHandlersEvent event) {
+		PayloadRegistrar registrar = event.registrar(PROTOCOL_VERSION);
+		registrar.playToServer(WebaseMessage.TYPE, WebaseMessage.STREAM_CODEC, WebaseMessage::handle);
 	}
 }

@@ -7,14 +7,14 @@
     ],
     "key": {
         "#": {
-            "tag": "forge:leather"
+            "tag": "c:leathers"
         },
         "S": {
-            "tag": "forge:string"
+            "tag": "c:strings"
         }
     },
     "result": {
-        "item": "webasemod:catcher_glove",
+        "id": "webasemod:catcher_glove",
         "count": 1
     }
 }

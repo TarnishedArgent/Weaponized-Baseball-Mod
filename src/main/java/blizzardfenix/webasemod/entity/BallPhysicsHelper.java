@@ -9,6 +9,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.core.Direction.Axis;
 import net.minecraft.network.protocol.game.ClientboundTakeItemEntityPacket;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityDimensions;
@@ -23,10 +24,11 @@ import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.AirBlock;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlimeBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.material.Material;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.Vec2;
 import net.minecraft.world.phys.Vec3;
 
@@ -53,7 +55,6 @@ public class BallPhysicsHelper {
 	
 	public static Vec2 getVelocityScaling(ThrowableBallEntity ball, BlockState hitblockstate, BlockState currblockstate, float speedSqr) {
 		Block hitblock = hitblockstate.getBlock();
-		Material material = hitblockstate.getMaterial();
 
 		float blockbounce;
 		// block.friction has 1 as zero friction and 0 as maximum friction, considering that ice has a friction value higher than regular blocks
@@ -62,16 +63,16 @@ public class BallPhysicsHelper {
 		if (hitblock instanceof SlimeBlock) {
 			blockbounce = 0.99F;
 			blockfric = 0.9F;
-		} else if (material == Material.DIRT || material == Material.CLAY) {
-			blockbounce = 0.75F;
-			blockfric = 0.9F;
-		} else if (material == Material.GRASS) {
+		} else if (hitblockstate.is(Blocks.GRASS_BLOCK)) {
 			blockbounce = 0.65F;
 			blockfric = 0.9F;
-		} else if (material == Material.SNOW || material == Material.SAND || material == Material.TOP_SNOW
-				|| material == Material.CAKE || material == Material.LEAVES || material == Material.PLANT
-				|| material == Material.REPLACEABLE_PLANT || material == Material.REPLACEABLE_WATER_PLANT
-				|| material == Material.WATER_PLANT) {
+		} else if (hitblockstate.is(BlockTags.DIRT) || hitblockstate.is(Blocks.CLAY)) {
+			blockbounce = 0.75F;
+			blockfric = 0.9F;
+		} else if (hitblockstate.is(BlockTags.SNOW) || hitblockstate.is(BlockTags.SAND)
+				|| hitblockstate.is(Blocks.CAKE) || hitblockstate.is(BlockTags.LEAVES)
+				|| hitblockstate.is(BlockTags.REPLACEABLE) || hitblockstate.is(BlockTags.FLOWERS)
+				|| hitblockstate.is(BlockTags.CROPS) || hitblockstate.is(BlockTags.CORAL_PLANTS)) {
 			blockbounce = 0.6F;
 			blockfric = 0.7F;
 		} else {
@@ -80,10 +81,9 @@ public class BallPhysicsHelper {
 		}
 		
 		//Override if we are inside snow or plants
-		Material currmaterial = currblockstate.getMaterial();
-		if (currmaterial == Material.TOP_SNOW || currmaterial == Material.PLANT
-				|| currmaterial == Material.REPLACEABLE_PLANT || currmaterial == Material.REPLACEABLE_WATER_PLANT
-				|| currmaterial == Material.WATER_PLANT) {
+		if (currblockstate.is(BlockTags.SNOW) || currblockstate.is(BlockTags.REPLACEABLE)
+				|| currblockstate.is(BlockTags.FLOWERS) || currblockstate.is(BlockTags.CROPS)
+				|| currblockstate.is(BlockTags.CORAL_PLANTS)) {
 			blockbounce = 0.6F;
 			blockfric = 0.7F;
 		}
@@ -132,7 +132,7 @@ public class BallPhysicsHelper {
 		if (target instanceof LivingEntity) {
 			result += 5 * ((LivingEntity) target).getAttribute(Attributes.KNOCKBACK_RESISTANCE).getValue();
 			//if (((LivingEntity) target).getAttribute(Attributes.KNOCKBACK_RESISTANCE).getValue() > 0) result = 0.01F;
-			if ((target instanceof Bat || target instanceof Parrot) && !target.isOnGround()) {
+			if ((target instanceof Bat || target instanceof Parrot) && !target.onGround()) {
 				// Small flying mobs can get knocked back a whole lot more
 				result *= 0.5F;
 			}
@@ -155,8 +155,8 @@ public class BallPhysicsHelper {
 
 	public static BlockHitResult computeTargetBlock(Axis axis, Vec3 hitvec, Vec3 expmovement, Level level, EntityDimensions size) {
 		Direction dir = null;
-		double halfheight = size.height/2;
-		double halfwidth = size.width/2;
+		double halfheight = size.height()/2;
+		double halfwidth = size.width()/2;
 		double relativeposx = hitvec.x - Math.floor(hitvec.x);
 		double relativeposy = hitvec.y - Math.floor(hitvec.y);
 		double relativeposz = hitvec.z - Math.floor(hitvec.z);
@@ -185,7 +185,7 @@ public class BallPhysicsHelper {
 		Vec3 rayVec = new Vec3(-dir.getStepX()*(halfwidth+0.1D), -dir.getStepY()*(halfheight+0.1D), -dir.getStepZ()*(halfwidth+0.1D));
 		
 		// Test whether we hit a block with the center of the ball/aabb. (Not that even if we missed a fast move ray trace, because we can hit at an angle that raytrace might have missed the block we hit)
-		BlockHitResult raytraceresult = level.clip(new ClipContext(hitvec, hitvec.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+		BlockHitResult raytraceresult = level.clip(new ClipContext(hitvec, hitvec.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
 		if (raytraceresult.getType() != BlockHitResult.Type.MISS) {
 			return raytraceresult;
 		}
@@ -228,7 +228,7 @@ public class BallPhysicsHelper {
 		// This could happen for example when hitting the top of a glass pane slightly off center.
 		
 		Vec3 contactPoint = hitvec.subtract(dir.getStepX()*(halfwidth), dir.getStepY()*(halfheight), dir.getStepZ()*(halfwidth));
-		BlockPos blockpos = new BlockPos(hitvec.subtract(rayVec));
+		BlockPos blockpos = BlockPos.containing(hitvec.subtract(rayVec));
 		Block hitblock = level.getBlockState(blockpos).getBlock();
 		if (hitblock instanceof AirBlock) {
 			return BlockHitResult.miss(contactPoint, dir, blockpos);
@@ -267,8 +267,8 @@ public class BallPhysicsHelper {
 	public static BlockHitResult tryOrderedEdges(Vec3 rayVec, boolean edge2,
 			Vec3 hitvec, Level level, EntityDimensions size, Direction dir1, Direction dir2) {
 		BlockHitResult raytraceresult = null;
-		double halfheight = size.height/2;
-		double halfwidth = size.width/2;
+		double halfheight = size.height()/2;
+		double halfwidth = size.width()/2;
 		double margin = 0.02D;
 
 		// Move the raycasts to slightly past the edge of the ball AABB
@@ -277,7 +277,7 @@ public class BallPhysicsHelper {
 		// If we hit an edge, there is a chance we hit either a corner or a regular edge.
 		// Therefore we should first check for regular edges, and then for corners.
 		Vec3 temppos = hitvec.add(dirVec1);
-		raytraceresult = level.clip(new ClipContext(temppos, temppos.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+		raytraceresult = level.clip(new ClipContext(temppos, temppos.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
 		if (raytraceresult.getType() != BlockHitResult.Type.MISS) {
 			return raytraceresult;
 		}
@@ -285,14 +285,14 @@ public class BallPhysicsHelper {
 		// Test edge 2 if close enough
 		if (edge2) {
 			temppos = hitvec.add(dir2.getStepX()*(halfwidth+margin), dir2.getStepY()*(halfheight+margin), dir2.getStepZ()*(halfwidth+margin));
-			raytraceresult = level.clip(new ClipContext(temppos, temppos.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+			raytraceresult = level.clip(new ClipContext(temppos, temppos.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
 			if (raytraceresult.getType() == BlockHitResult.Type.MISS) {
 				return raytraceresult;
 			}
 			
 			// Move temppos to the corner
 			temppos = temppos.add(dirVec1);
-			raytraceresult = level.clip(new ClipContext(temppos, temppos.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, null));
+			raytraceresult = level.clip(new ClipContext(temppos, temppos.add(rayVec), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, CollisionContext.empty()));
 		}
 
 		return raytraceresult;
